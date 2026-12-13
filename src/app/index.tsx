@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, Linking, Platform, Pressable,
+  ActivityIndicator, Alert, FlatList, Image, Linking, Platform, Pressable,
   RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
   useWindowDimensions,
 } from "react-native";
@@ -19,6 +19,7 @@ type Produk = {
   kota: string;
   nama_penjual: string;
   no_whatsapp: string;
+  foto_url: string | null;
   user_id: string | null;
 };
 
@@ -195,6 +196,13 @@ export default function Index() {
                   <Text style={[s.huruf, { color: w.fg }]}>
                     {item.nama.charAt(0).toUpperCase()}
                   </Text>
+                  {item.foto_url ? (
+                    <Image
+                      source={{ uri: item.foto_url }}
+                      style={StyleSheet.absoluteFill}
+                      resizeMode="cover"
+                    />
+                  ) : null}
                   <View style={[s.badge, bekas ? s.badgeBekas : s.badgeBaru]}>
                     <Text style={[s.badgeTeks, { color: bekas ? "#b45309" : warna.hijau }]}>
                       {item.kondisi}
@@ -283,7 +291,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: warna.garis,
     boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
   },
-  gambar: { height: 120, alignItems: "center", justifyContent: "center" },
+  gambar: { height: 170, alignItems: "center", justifyContent: "center" },
   huruf: { fontSize: 56, fontWeight: "800" },
   badge: { position: "absolute", top: 10, left: 10, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999 },
   badgeBaru: { backgroundColor: warna.hijauMuda },

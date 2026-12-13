@@ -1,16 +1,19 @@
-import { useSesi } from "@/lib/useSesi";
+import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    ActivityIndicator, Pressable, ScrollView,
+    ActivityIndicator, Image, Pressable, ScrollView,
     StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
+import { warna } from "../lib/tema";
+import { useSesi } from "../lib/useSesi";
 
 export default function Form() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editId = id ? Number(id) : null;
-    const { sesi, siap } = useSesi();
+
+  const { sesi, siap } = useSesi();
   useEffect(() => {
     if (siap && !sesi) router.replace("/masuk");
   }, [siap, sesi]);
@@ -23,11 +26,13 @@ export default function Form() {
   const [kota, setKota] = useState("");
   const [penjual, setPenjual] = useState("");
   const [wa, setWa] = useState("");
+  const [fotoLama, setFotoLama] = useState<string | null>(null);
+  const [fotoBaru, setFotoBaru] = useState<string | null>(null);
+  const [tipeFoto, setTipeFoto] = useState("image/jpeg");
   const [pesan, setPesan] = useState("");
   const [memuat, setMemuat] = useState(editId !== null);
   const [menyimpan, setMenyimpan] = useState(false);
 
-  // Mode ubah: ambil data lama
   useEffect(() => {
     if (editId === null) return;
     (async () => {
@@ -44,10 +49,24 @@ export default function Form() {
         setKota(data.kota);
         setPenjual(data.nama_penjual);
         setWa(data.no_whatsapp);
+        setFotoLama(data.foto_url ?? null);
       }
       setMemuat(false);
     })();
   }, [editId]);
+
+  const pilihFoto = async () => {
+    const hasil = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.7,
+      allowsEditing: true,
+      aspect: [4, 3],
+    });
+    if (!hasil.canceled) {
+      setFotoBaru(hasil.assets[0].uri);
+      setTipeFoto(hasil.assets[0].mimeType ?? "image/jpeg");
+    }
+  };
 
   const simpan = async () => {
     const angka = Number(harga);
@@ -59,7 +78,28 @@ export default function Form() {
       setPesan("Nama, harga (angka), kategori, kota, nama penjual, dan WhatsApp wajib diisi.");
       return;
     }
+    if (!sesi) return;
     setMenyimpan(true);
+    setPesan("");
+
+    // unggah foto kalau ada pilihan baru
+    let fotoUrl = fotoLama;
+    if (fotoBaru) {
+      const resp = await fetch(fotoBaru);
+      const blob = await resp.blob();
+      const ekstensi = tipeFoto.split("/")[1] ?? "jpg";
+      const jalur = `${sesi.user.id}/${Date.now()}.${ekstensi}`;
+      const { error: errUnggah } = await supabase.storage
+        .from("foto-produk")
+        .upload(jalur, blob, { contentType: tipeFoto });
+      if (errUnggah) {
+        setMenyimpan(false);
+        setPesan("Gagal mengunggah foto: " + errUnggah.message);
+        return;
+      }
+      fotoUrl = supabase.storage.from("foto-produk").getPublicUrl(jalur).data.publicUrl;
+    }
+
     const isi = {
       nama: nama.trim(),
       deskripsi: deskripsi.trim() || null,
@@ -69,6 +109,7 @@ export default function Form() {
       kota: kota.trim(),
       nama_penjual: penjual.trim(),
       no_whatsapp: wa.trim(),
+      foto_url: fotoUrl,
     };
     const { error } =
       editId === null
@@ -84,10 +125,29 @@ export default function Form() {
 
   if (memuat) return <ActivityIndicator style={{ marginTop: 40 }} />;
 
+  const pratinjau = fotoBaru ?? fotoLama;
+
   return (
-    <ScrollView style={s.layar} contentContainerStyle={{ padding: 16 }}>
+    <ScrollView style={s.layar} contentContainerStyle={s.isi}>
       <Text style={s.judul}>{editId === null ? "Jual Barang" : "Ubah Barang"}</Text>
       {pesan !== "" && <Text style={s.pesan}>{pesan}</Text>}
+
+      <Text style={s.label}>Foto barang</Text>
+      <Pressable style={s.kotakFoto} onPress={pilihFoto}>
+        {pratinjau ? (
+          <Image source={{ uri: pratinjau }} style={s.foto} resizeMode="cover" />
+        ) : (
+          <View style={{ alignItems: "center" }}>
+            <Text style={{ fontSize: 36 }}>📷</Text>
+            <Text style={s.fotoPetunjuk}>Ketuk untuk memilih foto</Text>
+          </View>
+        )}
+      </Pressable>
+      {pratinjau && (
+        <Pressable onPress={pilihFoto}>
+          <Text style={s.ganti}>Ganti foto</Text>
+        </Pressable>
+      )}
 
       <Text style={s.label}>Nama barang</Text>
       <TextInput style={s.input} value={nama} onChangeText={setNama} placeholder="Contoh: Sepeda Lipat" />
@@ -124,7 +184,7 @@ export default function Form() {
       <TextInput style={s.input} value={wa} onChangeText={setWa}
         placeholder="628123456789" keyboardType="phone-pad" />
 
-      <View style={s.baris}>
+      <View style={[s.baris, { marginTop: 20 }]}>
         <Pressable style={s.tombol} onPress={simpan} disabled={menyimpan}>
           <Text style={s.teksTombol}>{menyimpan ? "Menyimpan..." : "Simpan"}</Text>
         </Pressable>
@@ -137,26 +197,32 @@ export default function Form() {
 }
 
 const s = StyleSheet.create({
-  layar: { flex: 1, backgroundColor: "#f3f6fb" },
-  judul: { fontSize: 24, fontWeight: "bold", color: "#0f3d73", marginBottom: 8 },
-  pesan: { backgroundColor: "#fde2e1", padding: 8, borderRadius: 6, marginBottom: 8 },
-  label: { marginTop: 10, marginBottom: 4, color: "#3b4a5c", fontWeight: "600" },
+  layar: { flex: 1, backgroundColor: warna.latar },
+  isi: { padding: 16, width: "100%", maxWidth: 640, alignSelf: "center" },
+  judul: { fontSize: 26, fontWeight: "800", color: warna.teks, marginBottom: 8 },
+  pesan: { backgroundColor: warna.merahMuda, color: warna.merah, padding: 10, borderRadius: 8, marginBottom: 8 },
+  label: { marginTop: 14, marginBottom: 6, color: warna.teks, fontWeight: "600" },
   input: {
-    borderWidth: 1, borderColor: "#c5d1e0", borderRadius: 8,
-    padding: 10, backgroundColor: "#fff",
+    borderWidth: 1, borderColor: warna.garis, borderRadius: 10,
+    padding: 12, backgroundColor: warna.kartu, color: warna.teks,
   },
-  baris: { flexDirection: "row", gap: 8, marginTop: 8 },
+  kotakFoto: {
+    height: 200, borderRadius: 14, borderWidth: 2, borderStyle: "dashed",
+    borderColor: warna.garis, backgroundColor: warna.kartu,
+    alignItems: "center", justifyContent: "center", overflow: "hidden",
+  },
+  foto: { width: "100%", height: "100%" },
+  fotoPetunjuk: { color: warna.redup, marginTop: 6 },
+  ganti: { color: warna.utama, fontWeight: "600", marginTop: 8 },
+  baris: { flexDirection: "row", gap: 8 },
   pil: {
-    paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20,
-    borderWidth: 1, borderColor: "#0f3d73", backgroundColor: "#fff",
+    paddingVertical: 8, paddingHorizontal: 18, borderRadius: 999,
+    borderWidth: 1, borderColor: warna.utama, backgroundColor: warna.kartu,
   },
-  pilAktif: { backgroundColor: "#0f3d73" },
-  pilTeks: { color: "#0f3d73" },
-  pilTeksAktif: { color: "#fff" },
-  tombol: {
-    backgroundColor: "#0f3d73", paddingVertical: 10,
-    paddingHorizontal: 18, borderRadius: 8, marginTop: 16,
-  },
-  abu: { backgroundColor: "#7a8794" },
-  teksTombol: { color: "#fff", fontWeight: "600" },
+  pilAktif: { backgroundColor: warna.utama },
+  pilTeks: { color: warna.utama, fontWeight: "600" },
+  pilTeksAktif: { color: "#fff", fontWeight: "600" },
+  tombol: { backgroundColor: warna.utama, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 10 },
+  abu: { backgroundColor: "#94a3b8" },
+  teksTombol: { color: "#fff", fontWeight: "700" },
 });
