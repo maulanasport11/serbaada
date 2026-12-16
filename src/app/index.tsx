@@ -1,33 +1,20 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  ActivityIndicator, Alert, FlatList, Image, Linking, Platform, Pressable,
-  RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
-  useWindowDimensions,
+  ActivityIndicator, Alert, FlatList, Linking, Platform, Pressable,
+  RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions,
 } from "react-native";
+import Hero from "../components/Hero";
+import KartuProduk, { Produk } from "../components/KartuProduk";
+import Navbar from "../components/Navbar";
 import { supabase } from "../lib/supabase";
-import { palet, warna } from "../lib/tema";
+import { ikonKategori, warna } from "../lib/tema";
 import { useSesi } from "../lib/useSesi";
 
-type Produk = {
-  id: number;
-  nama: string;
-  deskripsi: string | null;
-  harga: number;
-  kategori: string;
-  kondisi: string;
-  kota: string;
-  nama_penjual: string;
-  no_whatsapp: string;
-  foto_url: string | null;
-  user_id: string | null;
-};
+const URUTAN = ["Terbaru", "Termurah", "Termahal"] as const;
+const KONDISI = ["Semua", "Baru", "Bekas"] as const;
 
-function rupiah(n: number) {
-  return "Rp " + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-}
-
-// Alert.alert tidak menampilkan tombol di web, jadi dibedakan per platform
 function konfirmasi(pesan: string, onYa: () => void) {
   if (Platform.OS === "web") {
     if (window.confirm(pesan)) onYa();
@@ -39,6 +26,14 @@ function konfirmasi(pesan: string, onYa: () => void) {
   }
 }
 
+function Pil({ teks, aktif, onPress }: { teks: string; aktif: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[s.pil, aktif && s.pilAktif]}>
+      <Text style={[s.pilTeks, aktif && s.pilTeksAktif]}>{teks}</Text>
+    </Pressable>
+  );
+}
+
 export default function Index() {
   const { sesi } = useSesi();
   const { width } = useWindowDimensions();
@@ -47,6 +42,8 @@ export default function Index() {
   const [pesan, setPesan] = useState("");
   const [cari, setCari] = useState("");
   const [kategori, setKategori] = useState("Semua");
+  const [kondisi, setKondisi] = useState<(typeof KONDISI)[number]>("Semua");
+  const [urut, setUrut] = useState<(typeof URUTAN)[number]>("Terbaru");
 
   const lebar = Math.min(width, 1200);
   const kolom = lebar >= 960 ? 4 : lebar >= 700 ? 3 : lebar >= 460 ? 2 : 1;
@@ -55,36 +52,36 @@ export default function Index() {
     setMemuat(true);
     setPesan("");
     const { data, error } = await supabase
-      .from("produk")
-      .select("*")
-      .order("id", { ascending: false });
+      .from("produk").select("*").order("id", { ascending: false });
     if (error) setPesan("Gagal memuat: " + error.message);
     else setData(data as Produk[]);
     setMemuat(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      muat();
-    }, [muat])
-  );
+  useFocusEffect(useCallback(() => { muat(); }, [muat]));
 
-  const daftarKategori = useMemo(
-    () => ["Semua", ...Array.from(new Set(data.map((p) => p.kategori.trim().toLowerCase())))],
+  const kategoriList = useMemo(
+    () => Array.from(new Set(data.map((p) => p.kategori.trim().toLowerCase()))),
+    [data]
+  );
+  const jumlahKota = useMemo(
+    () => new Set(data.map((p) => p.kota.trim().toLowerCase())).size,
     [data]
   );
 
   const tampil = useMemo(() => {
     const kata = cari.trim().toLowerCase();
-    return data.filter((p) => {
-      const cocokKat = kategori === "Semua" || p.kategori.trim().toLowerCase() === kategori;
-      const cocokCari =
-        kata === "" ||
-        p.nama.toLowerCase().includes(kata) ||
-        p.kota.toLowerCase().includes(kata);
-      return cocokKat && cocokCari;
+    const hasil = data.filter((p) => {
+      const okKat = kategori === "Semua" || p.kategori.trim().toLowerCase() === kategori;
+      const okKon = kondisi === "Semua" || p.kondisi === kondisi;
+      const okCari =
+        kata === "" || p.nama.toLowerCase().includes(kata) || p.kota.toLowerCase().includes(kata);
+      return okKat && okKon && okCari;
     });
-  }, [data, cari, kategori]);
+    if (urut === "Termurah") hasil.sort((a, b) => a.harga - b.harga);
+    if (urut === "Termahal") hasil.sort((a, b) => b.harga - a.harga);
+    return hasil;
+  }, [data, cari, kategori, kondisi, urut]);
 
   const hapus = (p: Produk) =>
     konfirmasi(`Hapus ${p.nama}?`, async () => {
@@ -98,154 +95,118 @@ export default function Index() {
     Linking.openURL(`https://wa.me/${p.no_whatsapp}?text=${teks}`);
   };
 
+  const jual = () => router.push(sesi ? "/form" : "/masuk");
   const idSaya = sesi?.user.id;
-  const inisial = sesi?.user.email?.[0]?.toUpperCase() ?? "?";
 
-  return (
-    <View style={s.layar}>
-      {/* BAR ATAS */}
-      <View style={s.bar}>
-        <View style={[s.barIsi, { maxWidth: 1200 }]}>
-          <View style={s.barAtas}>
-            <Text style={s.logo}>
-              Serba<Text style={{ color: warna.utama }}>Ada</Text>
-            </Text>
-            <View style={s.baris}>
-              {sesi ? (
-                <>
-                  <View style={s.avatar}>
-                    <Text style={s.avatarTeks}>{inisial}</Text>
-                  </View>
-                  <Pressable style={s.tombolGaris} onPress={() => supabase.auth.signOut()}>
-                    <Text style={s.tombolGarisTeks}>Keluar</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <Pressable style={s.tombolGaris} onPress={() => router.push("/masuk")}>
-                  <Text style={s.tombolGarisTeks}>Masuk / Daftar</Text>
-                </Pressable>
-              )}
-              <Pressable
-                style={s.tombolUtama}
-                onPress={() => router.push(sesi ? "/form" : "/masuk")}
-              >
-                <Text style={s.tombolUtamaTeks}>+ Jual</Text>
-              </Pressable>
-            </View>
-          </View>
+  const kepala = (
+    <View>
+      <Hero jumlah={data.length} kota={jumlahKota} onJual={jual} />
 
-          <TextInput
-            style={s.cari}
-            value={cari}
-            onChangeText={setCari}
-            placeholder="Cari barang atau kota..."
-            placeholderTextColor={warna.redup}
+      <Text style={s.judulBagian}>Kategori</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ paddingHorizontal: 6 }}>
+        <Pressable
+          onPress={() => setKategori("Semua")}
+          style={[s.kat, kategori === "Semua" && s.katAktif]}
+        >
+          <Ionicons
+            name="sparkles-outline"
+            size={24}
+            color={kategori === "Semua" ? warna.utama : warna.redup}
           />
+          <Text style={[s.katTeks, kategori === "Semua" && { color: warna.utama }]}>Semua</Text>
+        </Pressable>
+        {kategoriList.map((k) => (
+          <Pressable
+            key={k}
+            onPress={() => setKategori(k)}
+            style={[s.kat, kategori === k && s.katAktif]}
+          >
+            <Ionicons
+              name={ikonKategori(k) as any}
+              size={24}
+              color={kategori === k ? warna.utama : warna.redup}
+            />
+            <Text style={[s.katTeks, kategori === k && { color: warna.utama }]}>
+              {k.charAt(0).toUpperCase() + k.slice(1)}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
-            {daftarKategori.map((k) => (
-              <Pressable
-                key={k}
-                onPress={() => setKategori(k)}
-                style={[s.chip, kategori === k && s.chipAktif]}
-              >
-                <Text style={[s.chipTeks, kategori === k && s.chipTeksAktif]}>
-                  {k === "Semua" ? "Semua" : k.charAt(0).toUpperCase() + k.slice(1)}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+      <View style={s.filter}>
+        <Text style={s.filterLabel}>Kondisi</Text>
+        <View style={s.barisPil}>
+          {KONDISI.map((k) => (
+            <Pil key={k} teks={k} aktif={kondisi === k} onPress={() => setKondisi(k)} />
+          ))}
+        </View>
+        <Text style={s.filterLabel}>Urutkan</Text>
+        <View style={s.barisPil}>
+          {URUTAN.map((u) => (
+            <Pil key={u} teks={u} aktif={urut === u} onPress={() => setUrut(u)} />
+          ))}
         </View>
       </View>
 
-      {/* DAFTAR BARANG */}
+      <View style={s.judulBaris}>
+        <Text style={s.judulBagian}>Semua Barang</Text>
+        <Text style={s.jumlah}>{tampil.length} ditemukan</Text>
+      </View>
+      {pesan !== "" && <Text style={s.pesan}>{pesan}</Text>}
+      {memuat && data.length === 0 && <ActivityIndicator style={{ marginTop: 16 }} />}
+    </View>
+  );
+
+  return (
+    <View style={s.layar}>
+      <Navbar
+        email={sesi?.user.email}
+        cari={cari}
+        onCari={setCari}
+        onJual={jual}
+        onMasuk={() => router.push("/masuk")}
+        onKeluar={() => supabase.auth.signOut()}
+      />
+
       <FlatList
         key={kolom}
         numColumns={kolom}
         data={tampil}
         keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={{
-          width: "100%", maxWidth: 1200, alignSelf: "center", padding: 10,
-        }}
+        contentContainerStyle={{ width: "100%", maxWidth: 1200, alignSelf: "center", padding: 10 }}
         refreshControl={<RefreshControl refreshing={memuat} onRefresh={muat} />}
-        ListHeaderComponent={
-          <View style={{ paddingHorizontal: 6, paddingVertical: 10 }}>
-            <Text style={s.sapa}>Jual beli barang mudah, cepat, dan aman</Text>
-            <Text style={s.jumlah}>{tampil.length} barang ditemukan</Text>
-            {pesan !== "" && <Text style={s.pesan}>{pesan}</Text>}
-            {memuat && data.length === 0 && <ActivityIndicator style={{ marginTop: 16 }} />}
-          </View>
-        }
+        ListHeaderComponent={kepala}
         ListEmptyComponent={
           !memuat && pesan === "" ? (
             <View style={s.kosong}>
-              <Text style={{ fontSize: 40 }}>🛍️</Text>
+              <Ionicons name="bag-outline" size={40} color={warna.redup} />
               <Text style={s.kosongJudul}>Belum ada barang</Text>
-              <Text style={s.kosongSub}>Coba kata kunci lain, atau jadi yang pertama berjualan.</Text>
+              <Text style={s.kosongSub}>Coba filter lain, atau jadi yang pertama berjualan.</Text>
             </View>
-          ) : null
+          ) : undefined
         }
-        renderItem={({ item }) => {
-          const w = palet[item.id % palet.length];
-          const bekas = item.kondisi === "Bekas";
-          const milikku = !!idSaya && item.user_id === idSaya;
-          return (
-            <View style={{ width: `${100 / kolom}%`, padding: 6 }}>
-              <View style={s.kartu}>
-                <View style={[s.gambar, { backgroundColor: w.bg }]}>
-                  <Text style={[s.huruf, { color: w.fg }]}>
-                    {item.nama.charAt(0).toUpperCase()}
-                  </Text>
-                  {item.foto_url ? (
-                    <Image
-                      source={{ uri: item.foto_url }}
-                      style={StyleSheet.absoluteFill}
-                      resizeMode="cover"
-                    />
-                  ) : null}
-                  <View style={[s.badge, bekas ? s.badgeBekas : s.badgeBaru]}>
-                    <Text style={[s.badgeTeks, { color: bekas ? "#b45309" : warna.hijau }]}>
-                      {item.kondisi}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ padding: 14 }}>
-                  <Text style={s.kat}>{item.kategori.toUpperCase()}</Text>
-                  <Text style={s.nama} numberOfLines={2}>{item.nama}</Text>
-                  <Text style={s.harga}>{rupiah(item.harga)}</Text>
-                  {item.deskripsi ? (
-                    <Text style={s.desk} numberOfLines={2}>{item.deskripsi}</Text>
-                  ) : null}
-                  <Text style={s.info}>📍 {item.kota}  ·  👤 {item.nama_penjual}</Text>
-
-                  <Pressable style={s.wa} onPress={() => hubungi(item)}>
-                    <Text style={s.waTeks}>Chat WhatsApp</Text>
-                  </Pressable>
-
-                  {milikku && (
-                    <View style={[s.baris, { marginTop: 8 }]}>
-                      <Pressable
-                        style={[s.kecil, { backgroundColor: warna.utamaMuda }]}
-                        onPress={() =>
-                          router.push({ pathname: "/form", params: { id: String(item.id) } })
-                        }
-                      >
-                        <Text style={{ color: warna.utama, fontWeight: "600" }}>Ubah</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[s.kecil, { backgroundColor: warna.merahMuda }]}
-                        onPress={() => hapus(item)}
-                      >
-                        <Text style={{ color: warna.merah, fontWeight: "600" }}>Hapus</Text>
-                      </Pressable>
-                    </View>
-                  )}
-                </View>
-              </View>
-            </View>
-          );
-        }}
+        ListFooterComponent={
+          <View style={s.footer}>
+            <Text style={s.footerLogo}>
+              Serba<Text style={{ color: warna.utama }}>Ada</Text>
+            </Text>
+            <Text style={s.footerTeks}>
+              Platform jual beli online yang mudah, cepat, dan aman.
+            </Text>
+            <Text style={s.footerKecil}>© 2026 SerbaAda</Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <View style={{ width: `${100 / kolom}%`, padding: 6 }}>
+            <KartuProduk
+              item={item}
+              milikku={!!idSaya && item.user_id === idSaya}
+              onHubungi={() => hubungi(item)}
+              onUbah={() => router.push({ pathname: "/form", params: { id: String(item.id) } })}
+              onHapus={() => hapus(item)}
+            />
+          </View>
+        )}
       />
     </View>
   );
@@ -253,59 +214,34 @@ export default function Index() {
 
 const s = StyleSheet.create({
   layar: { flex: 1, backgroundColor: warna.latar },
-  bar: {
-    backgroundColor: warna.kartu, borderBottomWidth: 1, borderBottomColor: warna.garis,
-    paddingVertical: 12, paddingHorizontal: 16,
+  judulBagian: { fontSize: 20, fontWeight: "800", color: warna.teks, marginTop: 22, marginBottom: 10, paddingHorizontal: 6 },
+  judulBaris: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  jumlah: { color: warna.redup, paddingHorizontal: 6, marginBottom: 10 },
+  kat: {
+    width: 92, paddingVertical: 12, marginRight: 10, borderRadius: 16, alignItems: "center",
+    backgroundColor: warna.kartu, borderWidth: 1, borderColor: warna.garis,
   },
-  barIsi: { width: "100%", alignSelf: "center" },
-  barAtas: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  logo: { fontSize: 24, fontWeight: "800", color: warna.teks },
-  baris: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  avatar: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: warna.utamaMuda,
-    alignItems: "center", justifyContent: "center",
-  },
-  avatarTeks: { color: warna.utama, fontWeight: "700" },
-  tombolUtama: { backgroundColor: warna.utama, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 },
-  tombolUtamaTeks: { color: "#fff", fontWeight: "700" },
-  tombolGaris: {
-    borderWidth: 1, borderColor: warna.garis, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
-  },
-  tombolGarisTeks: { color: warna.teks, fontWeight: "600" },
-  cari: {
-    backgroundColor: warna.latar, borderWidth: 1, borderColor: warna.garis,
-    borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, color: warna.teks,
-  },
-  chip: {
-    paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, marginRight: 8,
-    backgroundColor: warna.latar, borderWidth: 1, borderColor: warna.garis,
-  },
-  chipAktif: { backgroundColor: warna.utama, borderColor: warna.utama },
-  chipTeks: { color: warna.teks, fontWeight: "600" },
-  chipTeksAktif: { color: "#fff" },
-  sapa: { fontSize: 16, fontWeight: "700", color: warna.teks },
-  jumlah: { color: warna.redup, marginTop: 2 },
-  pesan: { backgroundColor: warna.merahMuda, color: warna.merah, padding: 10, borderRadius: 8, marginTop: 8 },
-  kartu: {
-    backgroundColor: warna.kartu, borderRadius: 16, overflow: "hidden",
+  katAktif: { borderColor: warna.utama, backgroundColor: warna.utamaMuda },
+  katTeks: { marginTop: 4, fontSize: 12, fontWeight: "700", color: warna.teks },
+  filter: {
+    backgroundColor: warna.kartu, borderRadius: 16, padding: 14, margin: 6,
     borderWidth: 1, borderColor: warna.garis,
-    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)",
   },
-  gambar: { height: 170, alignItems: "center", justifyContent: "center" },
-  huruf: { fontSize: 56, fontWeight: "800" },
-  badge: { position: "absolute", top: 10, left: 10, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999 },
-  badgeBaru: { backgroundColor: warna.hijauMuda },
-  badgeBekas: { backgroundColor: "#fef3c7" },
-  badgeTeks: { fontSize: 12, fontWeight: "700" },
-  kat: { fontSize: 11, fontWeight: "700", color: warna.utama, letterSpacing: 0.5 },
-  nama: { fontSize: 17, fontWeight: "700", color: warna.teks, marginTop: 2 },
-  harga: { fontSize: 19, fontWeight: "800", color: warna.teks, marginVertical: 4 },
-  desk: { color: warna.redup, marginBottom: 6 },
-  info: { color: warna.redup, fontSize: 13, marginBottom: 12 },
-  wa: { backgroundColor: warna.hijau, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
-  waTeks: { color: "#fff", fontWeight: "700" },
-  kecil: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center" },
+  filterLabel: { fontSize: 12, fontWeight: "700", color: warna.redup, marginBottom: 6, marginTop: 4 },
+  barisPil: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  pil: {
+    paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999,
+    backgroundColor: warna.latar, borderWidth: 1, borderColor: warna.garis,
+  },
+  pilAktif: { backgroundColor: warna.utama, borderColor: warna.utama },
+  pilTeks: { color: warna.teks, fontWeight: "600" },
+  pilTeksAktif: { color: "#fff" },
+  pesan: { backgroundColor: warna.merahMuda, color: warna.merah, padding: 10, borderRadius: 8, margin: 6 },
   kosong: { alignItems: "center", paddingVertical: 60 },
   kosongJudul: { fontSize: 18, fontWeight: "700", color: warna.teks, marginTop: 8 },
   kosongSub: { color: warna.redup, marginTop: 4, textAlign: "center" },
+  footer: { alignItems: "center", paddingVertical: 36, marginTop: 20, borderTopWidth: 1, borderTopColor: warna.garis },
+  footerLogo: { fontSize: 20, fontWeight: "800", color: warna.teks },
+  footerTeks: { color: warna.redup, marginTop: 6, textAlign: "center" },
+  footerKecil: { color: warna.redup, marginTop: 10, fontSize: 12 },
 });
