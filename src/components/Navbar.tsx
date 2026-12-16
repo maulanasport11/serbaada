@@ -56,7 +56,7 @@ export default function Navbar({ email, cari, onCari, onJual, onMasuk, onKeluar 
 
 const s = StyleSheet.create({
   bar: {
-    backgroundColor: warna.kartu, borderBottomWidth: 1, borderBottomColor: warna.garis,
+    backgroundColor: warna.latar, borderBottomWidth: 1, borderBottomColor: warna.garis,
     paddingVertical: 12, paddingHorizontal: 16,
   },
   isi: { width: "100%", maxWidth: 1200, alignSelf: "center" },
@@ -68,13 +68,16 @@ const s = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   avatarTeks: { color: warna.utama, fontWeight: "700" },
-  garis: { borderWidth: 1, borderColor: warna.garis, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
+  garis: {
+    borderWidth: 1, borderColor: warna.garis, backgroundColor: warna.kartu,
+    paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
+  },
   garisTeks: { color: warna.teks, fontWeight: "600" },
   utama: { backgroundColor: warna.utama, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 },
   utamaTeks: { color: "#fff", fontWeight: "700" },
   cariWrap: {
     flexDirection: "row", alignItems: "center",
-    backgroundColor: warna.latar, borderWidth: 1, borderColor: warna.garis,
+    backgroundColor: warna.kartu, borderWidth: 1, borderColor: warna.garis,
     borderRadius: 12, paddingHorizontal: 14,
   },
   cariIkon: { marginRight: 8 },
