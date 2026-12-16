@@ -6,15 +6,9 @@ import {
   ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { supabase } from "../lib/supabase";
+import { warna } from "../lib/tema";
 
-const biru = "#2563eb";
-const biruGelap = "#1d4ed8";
-const biruMuda = "#dbe6fb";
-const latar = "#eaf0fc";
-const kolom = "#e3ebfb";
-const garis = "#cfdbf5";
-const tinta = "#0b1437";
-const redup = "#64748b";
+const tautan = "#8b80f7"; // ungu lebih terang agar terbaca di latar gelap
 
 export default function Masuk() {
   const [mode, setMode] = useState<"masuk" | "daftar">("masuk");
@@ -69,14 +63,12 @@ export default function Masuk() {
 
   return (
     <KeyboardAvoidingView style={s.layar} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      {/* Lingkaran dekoratif */}
-      <View pointerEvents="none" style={[s.bulat, { width: 260, height: 260, top: -120, left: -110, backgroundColor: "#e6edfc", borderColor: "#b9ccf7", borderWidth: 14 }]} />
-      <View pointerEvents="none" style={[s.bulat, { width: 150, height: 150, top: 230, right: -85, backgroundColor: "#cfdcf8" }]} />
-      <View pointerEvents="none" style={[s.bulat, { width: 300, height: 300, bottom: -150, right: -110, backgroundColor: "#dfe7f8", borderColor: "#c3d3f6", borderWidth: 10 }]} />
-      <View pointerEvents="none" style={[s.bulat, { width: 140, height: 140, bottom: -70, left: -60, backgroundColor: "#e6edfc", borderColor: "#c3d3f6", borderWidth: 8 }]} />
+      {/* Cahaya buram di latar */}
+      <View pointerEvents="none" style={[s.cahaya, { top: 60, left: -60, width: 200, height: 200, borderRadius: 100, backgroundColor: "rgba(245, 158, 11, 0.10)", boxShadow: "0 0 140px 90px rgba(245, 158, 11, 0.10)" } as any]} />
+      <View pointerEvents="none" style={[s.cahaya, { bottom: 80, right: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: "rgba(79, 70, 229, 0.16)", boxShadow: "0 0 140px 90px rgba(79, 70, 229, 0.16)" } as any]} />
 
       <Pressable style={s.tutup} onPress={tutup} accessibilityLabel="Tutup">
-        <Ionicons name="close-outline" size={22} color={tinta} />
+        <Ionicons name="close-outline" size={22} color={warna.teks} />
       </Pressable>
 
       <ScrollView
@@ -86,20 +78,20 @@ export default function Masuk() {
       >
         <View style={s.isi}>
           <View style={s.logo}>
-            <Ionicons name="bag-handle" size={54} color={biru} />
+            <Ionicons name="bag-handle" size={54} color={tautan} />
           </View>
 
           <Text style={s.judul}>{daftar ? "Buat akun baru" : "Selamat datang kembali"}</Text>
           <Text style={s.sub}>{daftar ? "Daftar untuk mulai jual beli" : "Masuk untuk melanjutkan"}</Text>
 
           <View style={[s.kolom, fokus === "email" && s.kolomFokus]}>
-            <Ionicons name="mail-outline" size={22} color={redup} />
+            <Ionicons name="mail-outline" size={22} color={warna.redup} />
             <TextInput
               style={s.input}
               value={email}
               onChangeText={setEmail}
               placeholder="Email"
-              placeholderTextColor={redup}
+              placeholderTextColor={warna.redup}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -109,13 +101,13 @@ export default function Masuk() {
           </View>
 
           <View style={[s.kolom, fokus === "sandi" && s.kolomFokus]}>
-            <Ionicons name="lock-closed-outline" size={22} color={redup} />
+            <Ionicons name="lock-closed-outline" size={22} color={warna.redup} />
             <TextInput
               style={s.input}
               value={sandi}
               onChangeText={setSandi}
               placeholder="Kata sandi"
-              placeholderTextColor={redup}
+              placeholderTextColor={warna.redup}
               secureTextEntry={!lihat}
               autoCapitalize="none"
               onFocus={() => setFokus("sandi")}
@@ -123,7 +115,7 @@ export default function Masuk() {
               onSubmitEditing={kirim}
             />
             <Pressable onPress={() => setLihat(!lihat)} hitSlop={10} accessibilityLabel="Tampilkan kata sandi">
-              <Ionicons name={lihat ? "eye-outline" : "eye-off-outline"} size={22} color={redup} />
+              <Ionicons name={lihat ? "eye-outline" : "eye-off-outline"} size={22} color={warna.redup} />
             </Pressable>
           </View>
 
@@ -138,7 +130,7 @@ export default function Masuk() {
           )}
 
           <Pressable
-            style={({ pressed }) => [s.tombol, pressed && { backgroundColor: biruGelap }, memuat && { opacity: 0.8 }]}
+            style={({ pressed }) => [s.tombol, pressed && { backgroundColor: warna.utamaGelap }, memuat && { opacity: 0.8 }]}
             onPress={kirim}
             disabled={memuat}
           >
@@ -163,10 +155,10 @@ export default function Masuk() {
               <Ionicons name="logo-google" size={26} color="#ea4335" />
             </Pressable>
             <Pressable style={s.sosialTombol} onPress={sosial} accessibilityLabel="Discord">
-              <Ionicons name="logo-discord" size={26} color="#5865f2" />
+              <Ionicons name="logo-discord" size={26} color="#7983f5" />
             </Pressable>
             <Pressable style={s.sosialTombol} onPress={sosial} accessibilityLabel="Facebook">
-              <Ionicons name="logo-facebook" size={26} color="#1877f2" />
+              <Ionicons name="logo-facebook" size={26} color="#3b8df2" />
             </Pressable>
           </View>
 
@@ -176,7 +168,7 @@ export default function Masuk() {
           >
             <Text style={s.gantiTeks}>
               {daftar ? "Sudah punya akun? " : "Belum punya akun? "}
-              <Text style={{ color: biru, fontWeight: "700" }}>{daftar ? "Masuk" : "Daftar"}</Text>
+              <Text style={{ color: tautan, fontWeight: "700" }}>{daftar ? "Masuk" : "Daftar"}</Text>
             </Text>
           </Pressable>
         </View>
@@ -186,39 +178,39 @@ export default function Masuk() {
 }
 
 const s = StyleSheet.create({
-  layar: { flex: 1, backgroundColor: latar, overflow: "hidden" },
-  bulat: { position: "absolute", borderRadius: 999 },
+  layar: { flex: 1, backgroundColor: warna.latar, overflow: "hidden" },
+  cahaya: { position: "absolute" },
   tutup: {
     position: "absolute", top: 18, right: 18, zIndex: 10,
-    width: 44, height: 44, borderRadius: 14, backgroundColor: "#f3f6fe",
-    borderWidth: 1, borderColor: garis, alignItems: "center", justifyContent: "center",
+    width: 44, height: 44, borderRadius: 14, backgroundColor: warna.kartu,
+    borderWidth: 1, borderColor: warna.garis, alignItems: "center", justifyContent: "center",
   },
   scroll: { flexGrow: 1, justifyContent: "center", padding: 24, paddingVertical: 56 },
   isi: { width: "100%", maxWidth: 420, alignSelf: "center" },
   logo: {
     alignSelf: "center", width: 120, height: 120, borderRadius: 36,
-    backgroundColor: "#f3f6fe", borderWidth: 1, borderColor: "#fff",
+    backgroundColor: warna.kartu, borderWidth: 1, borderColor: warna.garis,
     alignItems: "center", justifyContent: "center", marginBottom: 28,
-    boxShadow: "0 12px 30px rgba(37, 99, 235, 0.18)",
+    boxShadow: "0 12px 40px rgba(109, 94, 240, 0.30)",
   },
-  judul: { fontSize: 32, fontWeight: "800", color: tinta, textAlign: "center" },
-  sub: { fontSize: 15, color: redup, textAlign: "center", marginTop: 6, marginBottom: 30 },
+  judul: { fontSize: 32, fontWeight: "800", color: warna.teks, textAlign: "center" },
+  sub: { fontSize: 15, color: warna.redup, textAlign: "center", marginTop: 6, marginBottom: 30 },
   kolom: {
     flexDirection: "row", alignItems: "center", gap: 14,
-    backgroundColor: kolom, borderWidth: 1.5, borderColor: garis,
+    backgroundColor: warna.kartu, borderWidth: 1.5, borderColor: warna.garis,
     borderRadius: 20, paddingHorizontal: 20, marginBottom: 14,
   },
-  kolomFokus: { borderColor: biru, backgroundColor: "#f3f6fe" },
-  input: { flex: 1, paddingVertical: 18, fontSize: 16, color: tinta, outlineStyle: "none" } as any,
+  kolomFokus: { borderColor: warna.utama, backgroundColor: "#1a1c38" },
+  input: { flex: 1, paddingVertical: 18, fontSize: 16, color: warna.teks, outlineStyle: "none" } as any,
   lupa: { alignSelf: "flex-end", paddingVertical: 4, marginBottom: 16 },
-  lupaTeks: { color: biru, fontWeight: "700", fontSize: 14 },
+  lupaTeks: { color: tautan, fontWeight: "700", fontSize: 14 },
   pesan: { padding: 12, borderRadius: 12, marginBottom: 14, fontSize: 14 },
-  pesanErr: { backgroundColor: "#fee2e2", color: "#b91c1c" },
-  pesanOk: { backgroundColor: "#dcfce7", color: "#15803d" },
+  pesanErr: { backgroundColor: warna.merahMuda, color: warna.merah },
+  pesanOk: { backgroundColor: warna.hijauMuda, color: warna.hijau },
   tombol: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
-    backgroundColor: biru, borderRadius: 999, paddingVertical: 18, paddingHorizontal: 12,
-    boxShadow: "0 10px 24px rgba(37, 99, 235, 0.35)",
+    backgroundColor: warna.utama, borderRadius: 999, paddingVertical: 18, paddingHorizontal: 12,
+    boxShadow: "0 10px 28px rgba(109, 94, 240, 0.45)",
   },
   tombolTeks: { color: "#fff", fontSize: 18, fontWeight: "700" },
   panah: {
@@ -226,13 +218,13 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.22)", alignItems: "center", justifyContent: "center",
   },
   pemisah: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 28, marginBottom: 20 },
-  garisPemisah: { flex: 1, height: 1, backgroundColor: garis },
-  pemisahTeks: { color: redup, fontSize: 13 },
+  garisPemisah: { flex: 1, height: 1, backgroundColor: warna.garis },
+  pemisahTeks: { color: warna.redup, fontSize: 13 },
   sosial: { flexDirection: "row", justifyContent: "center", gap: 16 },
   sosialTombol: {
-    width: 74, height: 74, borderRadius: 22, backgroundColor: kolom,
-    borderWidth: 1, borderColor: garis, alignItems: "center", justifyContent: "center",
+    width: 74, height: 74, borderRadius: 22, backgroundColor: warna.kartu,
+    borderWidth: 1, borderColor: warna.garis, alignItems: "center", justifyContent: "center",
   },
   ganti: { marginTop: 28, alignItems: "center", paddingVertical: 6 },
-  gantiTeks: { color: redup, fontSize: 15 },
+  gantiTeks: { color: warna.redup, fontSize: 15 },
 });
